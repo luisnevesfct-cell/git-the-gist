@@ -117,3 +117,41 @@ export function buildObsidianUri({ vault, folder, fileName, content, useClipboar
   uri += useClipboard ? "&clipboard=true" : `&content=${encodeURIComponent(content)}`;
   return uri;
 }
+
+/** Short plain-text description from the start of a Markdown body. */
+export function describe(body, max = 160) {
+  const text = String(body || "")
+    .split("\n")
+    .filter((line) => !/^\s*\|/.test(line))
+    .join(" ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_`>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
+}
+
+/**
+ * Builds a resource note in the Obsidian Web Clipper "Clippings" format.
+ */
+export function buildResourceNote(msg, now = new Date()) {
+  const title = (msg.subject || "").trim() || "Untitled email";
+  const project = projectName(msg.project);
+  const received = msg.received instanceof Date && !isNaN(msg.received) ? msg.received : null;
+  const author = linkSafe(msg.fromName || msg.fromEmail || "");
+  const body = tidyBody(msg.body);
+
+  const lines = [
+    "---",
+    `title: ${yamlQuote(title)}`,
+    `source: ${yamlQuote(msg.fromEmail ? `mailto:${msg.fromEmail}` : "email")}`,
+  ];
+  if (author) lines.push("author:", `  - ${yamlQuote(`[[${author}]]`)}`);
+  if (received) lines.push(`published: ${formatDate(received)}`);
+  lines.push(`created: ${formatDate(now)}`, `description: ${yamlQuote(describe(body))}`);
+  if (project) lines.push("projects:", `  - ${yamlQuote(`[[${project}]]`)}`);
+  lines.push("tags:", '  - "clippings"', "---");
+  if (body) lines.push(body);
+
+  return { title, fileName: fileSafe(title), content: lines.join("\n") + "\n" };
+}

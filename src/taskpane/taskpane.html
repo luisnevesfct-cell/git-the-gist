@@ -30,7 +30,10 @@
             <dd id="preview-body" class="body"></dd>
         </dl>
 
-        <button id="save" class="primary" type="button">Save as task in Obsidian</button>
+        <div class="actions">
+            <button id="save" class="primary" type="button">Save as task</button>
+            <button id="save-resource" class="secondary" type="button">Save as resource</button>
+        </div>
         <p id="status" class="status" role="status"></p>
         <a id="obsidian-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
 
@@ -38,8 +41,10 @@
             <summary>Settings</summary>
             <label for="vault">Vault name</label>
             <input id="vault" type="text" />
-            <label for="folder">Folder in vault</label>
+            <label for="folder">Task folder</label>
             <input id="folder" type="text" />
+            <label for="resource-folder">Resource folder</label>
+            <input id="resource-folder" type="text" />
             <button id="save-settings" type="button">Save settings</button>
         </details>
     </main>

@@ -4,10 +4,14 @@
 
 /* global document, navigator, Office */
 
-import { buildNote, buildObsidianUri, projectName } from "./note";
+import { buildNote, buildResourceNote, buildObsidianUri, projectName } from "./note";
 import { htmlToMarkdown } from "./markdown";
 
-const DEFAULTS = { vault: "Luis Second Brain", folder: "TaskNotes/Tasks" };
+const DEFAULTS = {
+  vault: "Luis Second Brain",
+  folder: "TaskNotes/Tasks",
+  resourceFolder: "Clippings",
+};
 // obsidian:// links longer than this are unreliable on some platforms; larger notes go via the clipboard.
 const MAX_URI_LENGTH = 8000;
 
@@ -21,8 +25,10 @@ Office.onReady((info) => {
   const settings = loadSettings();
   document.getElementById("vault").value = settings.vault;
   document.getElementById("folder").value = settings.folder;
+  document.getElementById("resource-folder").value = settings.resourceFolder;
 
-  document.getElementById("save").onclick = saveToObsidian;
+  document.getElementById("save").onclick = () => saveToObsidian("task");
+  document.getElementById("save-resource").onclick = () => saveToObsidian("resource");
   document.getElementById("save-settings").onclick = saveSettings;
 
   // Refresh when the user selects a different message while the pane is pinned.
@@ -37,6 +43,7 @@ function loadSettings() {
   return {
     vault: rs.get("vault") || DEFAULTS.vault,
     folder: rs.get("folder") || DEFAULTS.folder,
+    resourceFolder: rs.get("resourceFolder") || DEFAULTS.resourceFolder,
   };
 }
 
@@ -44,6 +51,10 @@ function saveSettings() {
   const rs = Office.context.roamingSettings;
   rs.set("vault", document.getElementById("vault").value.trim() || DEFAULTS.vault);
   rs.set("folder", document.getElementById("folder").value.trim() || DEFAULTS.folder);
+  rs.set(
+    "resourceFolder",
+    document.getElementById("resource-folder").value.trim() || DEFAULTS.resourceFolder
+  );
   rs.saveAsync((r) =>
     showStatus(
       r.status === Office.AsyncResultStatus.Succeeded
@@ -125,13 +136,15 @@ async function readMessage() {
   }
 }
 
-async function saveToObsidian() {
+async function saveToObsidian(kind) {
   if (!current) {
     await readMessage();
     if (!current) return;
   }
-  const { vault, folder } = loadSettings();
-  const note = buildNote(current);
+  const settings = loadSettings();
+  const vault = settings.vault;
+  const folder = kind === "resource" ? settings.resourceFolder : settings.folder;
+  const note = kind === "resource" ? buildResourceNote(current) : buildNote(current);
 
   let uri = buildObsidianUri({ vault, folder, fileName: note.fileName, content: note.content });
   if (uri.length > MAX_URI_LENGTH) {
@@ -153,7 +166,7 @@ async function saveToObsidian() {
   const link = document.getElementById("obsidian-link");
   link.href = uri;
   link.click();
-  showStatus(`Sent "${note.title}" to ${vault} / ${folder}.`, "ok");
+  showStatus(`Saved "${note.title}" as a ${kind} in ${vault} / ${folder}.`, "ok");
 }
 
 async function copyText(text) {

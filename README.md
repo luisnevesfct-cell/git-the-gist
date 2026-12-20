@@ -4,7 +4,11 @@ An Outlook add-in, built on Microsoft's Office Add-in task pane template (Yeoman
 
 ## Current status
 
-Open an email in Outlook and choose **Save to Obsidian** on the ribbon. The task pane shows a preview and, when you press **Save as task in Obsidian**, creates a note in the **Luis Second Brain** vault, in the `TaskNotes/Tasks` folder, in the TaskNotes task format:
+Open an email in Outlook and choose **Save to Obsidian** on the ribbon. The task pane shows a preview and offers two buttons.
+
+### Save as task
+
+**Save as task** creates a note in the **Luis Second Brain** vault, in the `TaskNotes/Tasks` folder, in the TaskNotes task format:
 
 ```markdown
 ---
@@ -24,10 +28,35 @@ tags:
 Source: email from <sender name> <sender address>, <date received>
 ```
 
+### Save as resource
+
+**Save as resource** writes the email to the `Clippings` folder instead, in the same shape as notes created by the Obsidian Web Clipper:
+
+```markdown
+---
+title: "<email subject>"
+source: "mailto:<sender address>"
+author:
+  - "[[<sender name>]]"
+published: <date the email arrived>
+created: <today>
+description: "<first 160 characters of the body>"
+projects:
+  - "[[_<first Outlook category>]]"
+tags:
+  - "clippings"
+---
+<email body converted to Markdown>
+```
+
+`projects` is only included when the email has a category.
+
+### Details common to both
+
 - The note's file name is the subject, with characters that are invalid in file names replaced by `-`.
 - The project link is the first Outlook category with an underscore added in front (for example, the category *University Strategy* becomes `[[_University Strategy]]`). If the category already starts with `_`, no second underscore is added. If the email has no category, `projects` is written as an empty list.
 - The body is converted from HTML to Markdown, keeping headings, bold and italic text, links, lists and tables. Embedded images and tracking pixels are dropped, with an image's alt text kept where it has one. If the HTML cannot be read, the plain-text body is used instead. Reading categories requires Outlook support for Mailbox requirement set 1.8, which current versions of Outlook on the web, the new Outlook for Windows and Microsoft 365 desktop provide.
-- The vault and folder can be changed under **Settings** in the task pane. They roam with your Microsoft 365 account.
+- The vault, task folder and resource folder can be changed under **Settings** in the task pane. They roam with your Microsoft 365 account.
 - The note is handed to Obsidian through an `obsidian://new` link, so Obsidian must be installed on the computer you are using. Long emails are passed through the clipboard instead of the link.
 
 ## Repository structure
