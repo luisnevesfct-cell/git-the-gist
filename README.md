@@ -118,9 +118,19 @@ npm stop    # stops the server and removes the sideloaded add-in
 | `npm run validate` | Validate `manifest.xml` against Microsoft's online service |
 | `npm run lint` / `npm run lint:fix` | Check or fix code style |
 
-## Recommended next steps
+## Archiving the email after saving (Quick Step)
 
-- Move the email to the `@archive` folder after saving (requires Microsoft Graph access; see the project discussion).
+Office.js cannot move messages itself, and doing it automatically would need a Microsoft Graph app registration. Instead, a one-click Outlook **Quick Step** moves the email to `@archive` after you have saved it. Set it up once per mailbox; it then appears in Outlook on the web and the new Outlook for Windows. See Microsoft's guide, [Automate common or repetitive tasks with Quick steps in Outlook](https://support.microsoft.com/en-us/outlook/mail/automate-common-or-repetitive-tasks-with-quick-steps-in-outlook).
+
+1. Open **Settings > Mail > Quick steps** and choose **New quick step**.
+2. Name it, for example, **Archive task**.
+3. Add the action **Move to folder** and pick `@archive`.
+4. Optionally add a second action, **Mark as read**, and assign a keyboard shortcut (for example **Ctrl+Shift+1**).
+5. Save.
+
+Workflow: open the email, press **Save as task in Obsidian**, then press the **Archive task** Quick Step (or its shortcut).
+
+Classic Outlook for Windows keeps its own Quick Steps on the **Home** tab, so create the same Quick Step there if you use it.
 
 ## Licence
 
