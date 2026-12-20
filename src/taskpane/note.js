@@ -28,6 +28,13 @@ export function yamlQuote(value) {
   return `"${String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/** Project note name: the category with an underscore prefix, matching the vault's project notes. */
+export function projectName(category) {
+  const name = linkSafe(category || "");
+  if (!name) return "";
+  return name.startsWith("_") ? name : `_${name}`;
+}
+
 /** Removes characters that break an Obsidian wikilink. */
 export function linkSafe(value) {
   return String(value)
@@ -59,7 +66,7 @@ export function tidyBody(text) {
  * @param {object} msg
  * @param {string} msg.subject
  * @param {string|null} msg.project   First Outlook category, or null.
- * @param {string} msg.body           Plain-text body.
+ * @param {string} msg.body           Body (Markdown or plain text).
  * @param {string} [msg.fromName]
  * @param {string} [msg.fromEmail]
  * @param {Date}   [msg.received]
@@ -69,14 +76,15 @@ export function tidyBody(text) {
 export function buildNote(msg, now = new Date()) {
   const title = (msg.subject || "").trim() || "Untitled email";
   const stamp = formatTimestamp(now);
-  const project = msg.project ? linkSafe(msg.project) : "";
+  const project = projectName(msg.project);
+  const received = msg.received instanceof Date && !isNaN(msg.received) ? msg.received : null;
 
   const lines = [
     "---",
     `title: ${yamlQuote(title)}`,
     "status: todo",
     "priority: normal",
-    `scheduled: ${formatDate(now)}`,
+    `scheduled: ${formatDate(received || now)}`,
   ];
   if (project) {
     lines.push("projects:", `  - ${yamlQuote(`[[${project}]]`)}`);
@@ -94,8 +102,8 @@ export function buildNote(msg, now = new Date()) {
   const sourceParts = ["email"];
   if (sender) sourceParts.push(`from ${sender}`);
   let source = `Source: ${sourceParts.join(" ")}`;
-  if (msg.received instanceof Date && !isNaN(msg.received)) {
-    source += `, ${msg.received.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  if (received) {
+    source += `, ${received.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
   }
   lines.push(source);
 

@@ -11,21 +11,22 @@ Open an email in Outlook and choose **Save to Obsidian** on the ribbon. The task
 title: "<email subject>"
 status: todo
 priority: normal
-scheduled: <today>
+scheduled: <date the email arrived>
 projects:
-  - "[[<first Outlook category>]]"
+  - "[[_<first Outlook category>]]"
 dateCreated: <now>
 dateModified: <now>
 tags:
   - task
 ---
-<email body as plain text>
+<email body converted to Markdown>
 
 Source: email from <sender name> <sender address>, <date received>
 ```
 
 - The note's file name is the subject, with characters that are invalid in file names replaced by `-`.
-- If the email has no category, `projects` is written as an empty list. Reading categories requires Outlook support for Mailbox requirement set 1.8, which current versions of Outlook on the web, the new Outlook for Windows and Microsoft 365 desktop provide.
+- The project link is the first Outlook category with an underscore added in front (for example, the category *University Strategy* becomes `[[_University Strategy]]`). If the category already starts with `_`, no second underscore is added. If the email has no category, `projects` is written as an empty list.
+- The body is converted from HTML to Markdown, keeping headings, bold and italic text, links, lists and tables. Embedded images and tracking pixels are dropped, with an image's alt text kept where it has one. If the HTML cannot be read, the plain-text body is used instead. Reading categories requires Outlook support for Mailbox requirement set 1.8, which current versions of Outlook on the web, the new Outlook for Windows and Microsoft 365 desktop provide.
 - The vault and folder can be changed under **Settings** in the task pane. They roam with your Microsoft 365 account.
 - The note is handed to Obsidian through an `obsidian://new` link, so Obsidian must be installed on the computer you are using. Long emails are passed through the clipboard instead of the link.
 
@@ -34,7 +35,7 @@ Source: email from <sender name> <sender address>, <date received>
 | Path | Purpose |
 |---|---|
 | `manifest.xml` | Add-in manifest: identity, permissions, ribbon buttons and the URLs Outlook loads |
-| `src/taskpane/` | Task pane user interface (`taskpane.html`, `taskpane.css`), Outlook logic (`taskpane.js`) and note formatting (`note.js`) |
+| `src/taskpane/` | Task pane user interface (`taskpane.html`, `taskpane.css`), Outlook logic (`taskpane.js`), note formatting (`note.js`) and HTML to Markdown conversion (`markdown.js`, using Turndown) |
 | `src/commands/` | Function file for ribbon commands that run without a task pane |
 | `assets/` | Icons referenced by the manifest |
 | `webpack.config.js` | Build and local HTTPS development server configuration |

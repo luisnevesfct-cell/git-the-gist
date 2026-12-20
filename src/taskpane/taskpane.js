@@ -4,7 +4,8 @@
 
 /* global document, navigator, Office */
 
-import { buildNote, buildObsidianUri } from "./note";
+import { buildNote, buildObsidianUri, projectName } from "./note";
+import { htmlToMarkdown } from "./markdown";
 
 const DEFAULTS = { vault: "Luis Second Brain", folder: "TaskNotes/Tasks" };
 // obsidian:// links longer than this are unreliable on some platforms; larger notes go via the clipboard.
@@ -53,12 +54,24 @@ function saveSettings() {
   );
 }
 
-function getBodyText(item) {
+function getBody(item, coercionType) {
   return new Promise((resolve, reject) => {
-    item.body.getAsync(Office.CoercionType.Text, (r) =>
+    item.body.getAsync(coercionType, (r) =>
       r.status === Office.AsyncResultStatus.Succeeded ? resolve(r.value) : reject(r.error)
     );
   });
+}
+
+/** Returns the body as Markdown, falling back to plain text if the HTML cannot be read or converted. */
+async function getBodyMarkdown(item) {
+  try {
+    const html = await getBody(item, Office.CoercionType.Html);
+    const md = htmlToMarkdown(html);
+    if (md) return md;
+  } catch {
+    // fall through to plain text
+  }
+  return getBody(item, Office.CoercionType.Text);
 }
 
 function getFirstCategory(item) {
@@ -90,7 +103,7 @@ async function readMessage() {
     return;
   }
   try {
-    const [body, project] = await Promise.all([getBodyText(item), getFirstCategory(item)]);
+    const [body, project] = await Promise.all([getBodyMarkdown(item), getFirstCategory(item)]);
     current = {
       subject: item.subject,
       project,
@@ -100,8 +113,9 @@ async function readMessage() {
       received: item.dateTimeCreated,
     };
     document.getElementById("preview-title").textContent = current.subject || "(no subject)";
-    document.getElementById("preview-project").textContent =
-      project || "(no category on this email)";
+    document.getElementById("preview-project").textContent = project
+      ? `[[${projectName(project)}]]`
+      : "(no category on this email)";
     const snippet = (body || "").trim().slice(0, 300);
     document.getElementById("preview-body").textContent =
       snippet + ((body || "").trim().length > 300 ? "..." : "");
