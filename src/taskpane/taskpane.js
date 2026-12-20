@@ -1,28 +1,166 @@
 /*
- * Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT license.
- * See LICENSE in the project root for license information.
+ * Task pane: reads the open email and sends it to Obsidian as a TaskNotes task.
  */
 
-/* global document, Office */
+/* global document, navigator, Office */
+
+import { buildNote, buildObsidianUri } from "./note";
+
+const DEFAULTS = { vault: "Luis Second Brain", folder: "TaskNotes/Tasks" };
+// obsidian:// links longer than this are unreliable on some platforms; larger notes go via the clipboard.
+const MAX_URI_LENGTH = 8000;
+
+let current = null;
 
 Office.onReady((info) => {
-  if (info.host === Office.HostType.Outlook) {
-    document.getElementById("sideload-msg").style.display = "none";
-    document.getElementById("app-body").style.display = "flex";
-    document.getElementById("run").onclick = run;
+  if (info.host !== Office.HostType.Outlook) return;
+  document.getElementById("sideload-msg").style.display = "none";
+  document.getElementById("app-body").style.display = "flex";
+
+  const settings = loadSettings();
+  document.getElementById("vault").value = settings.vault;
+  document.getElementById("folder").value = settings.folder;
+
+  document.getElementById("save").onclick = saveToObsidian;
+  document.getElementById("save-settings").onclick = saveSettings;
+
+  // Refresh when the user selects a different message while the pane is pinned.
+  if (Office.context.mailbox.addHandlerAsync) {
+    Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => readMessage());
   }
+  readMessage();
 });
 
-export async function run() {
-  /**
-   * Insert your Outlook code here
-   */
+function loadSettings() {
+  const rs = Office.context.roamingSettings;
+  return {
+    vault: rs.get("vault") || DEFAULTS.vault,
+    folder: rs.get("folder") || DEFAULTS.folder,
+  };
+}
 
+function saveSettings() {
+  const rs = Office.context.roamingSettings;
+  rs.set("vault", document.getElementById("vault").value.trim() || DEFAULTS.vault);
+  rs.set("folder", document.getElementById("folder").value.trim() || DEFAULTS.folder);
+  rs.saveAsync((r) =>
+    showStatus(
+      r.status === Office.AsyncResultStatus.Succeeded
+        ? "Settings saved."
+        : "Could not save settings.",
+      r.status === Office.AsyncResultStatus.Succeeded ? "ok" : "error"
+    )
+  );
+}
+
+function getBodyText(item) {
+  return new Promise((resolve, reject) => {
+    item.body.getAsync(Office.CoercionType.Text, (r) =>
+      r.status === Office.AsyncResultStatus.Succeeded ? resolve(r.value) : reject(r.error)
+    );
+  });
+}
+
+function getFirstCategory(item) {
+  return new Promise((resolve) => {
+    // Categories need Mailbox requirement set 1.8.
+    if (!item.categories || !Office.context.requirements.isSetSupported("Mailbox", "1.8")) {
+      resolve(null);
+      return;
+    }
+    item.categories.getAsync((r) => {
+      if (
+        r.status === Office.AsyncResultStatus.Succeeded &&
+        Array.isArray(r.value) &&
+        r.value.length > 0
+      ) {
+        resolve(r.value[0].displayName);
+      } else {
+        resolve(null);
+      }
+    });
+  });
+}
+
+async function readMessage() {
+  current = null;
   const item = Office.context.mailbox.item;
-  let insertAt = document.getElementById("item-subject");
-  let label = document.createElement("b").appendChild(document.createTextNode("Subject: "));
-  insertAt.appendChild(label);
-  insertAt.appendChild(document.createElement("br"));
-  insertAt.appendChild(document.createTextNode(item.subject));
-  insertAt.appendChild(document.createElement("br"));
+  if (!item) {
+    showStatus("Open or select an email first.", "error");
+    return;
+  }
+  try {
+    const [body, project] = await Promise.all([getBodyText(item), getFirstCategory(item)]);
+    current = {
+      subject: item.subject,
+      project,
+      body,
+      fromName: item.from && item.from.displayName,
+      fromEmail: item.from && item.from.emailAddress,
+      received: item.dateTimeCreated,
+    };
+    document.getElementById("preview-title").textContent = current.subject || "(no subject)";
+    document.getElementById("preview-project").textContent =
+      project || "(no category on this email)";
+    const snippet = (body || "").trim().slice(0, 300);
+    document.getElementById("preview-body").textContent =
+      snippet + ((body || "").trim().length > 300 ? "..." : "");
+    showStatus("", "");
+  } catch (e) {
+    showStatus(`Could not read the email: ${e && e.message ? e.message : e}`, "error");
+  }
+}
+
+async function saveToObsidian() {
+  if (!current) {
+    await readMessage();
+    if (!current) return;
+  }
+  const { vault, folder } = loadSettings();
+  const note = buildNote(current);
+
+  let uri = buildObsidianUri({ vault, folder, fileName: note.fileName, content: note.content });
+  if (uri.length > MAX_URI_LENGTH) {
+    const copied = await copyText(note.content);
+    if (!copied) {
+      showStatus("This email is too long to send directly and the clipboard is blocked.", "error");
+      return;
+    }
+    uri = buildObsidianUri({
+      vault,
+      folder,
+      fileName: note.fileName,
+      content: "",
+      useClipboard: true,
+    });
+  }
+
+  // Clicking an anchor is the most reliable way to launch a custom protocol from Outlook (web and desktop).
+  const link = document.getElementById("obsidian-link");
+  link.href = uri;
+  link.click();
+  showStatus(`Sent "${note.title}" to ${vault} / ${folder}.`, "ok");
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  }
+}
+
+function showStatus(text, kind) {
+  const el = document.getElementById("status");
+  el.textContent = text;
+  el.className = `status ${kind || ""}`;
 }

@@ -4,18 +4,37 @@ An Outlook add-in, built on Microsoft's Office Add-in task pane template (Yeoman
 
 ## Current status
 
-This repository holds the **unmodified starting template**. It installs and builds successfully, but it does not yet export anything to Obsidian. At present it:
+Open an email in Outlook and choose **Save to Obsidian** on the ribbon. The task pane shows a preview and, when you press **Save as task in Obsidian**, creates a note in the **Luis Second Brain** vault, in the `TaskNotes/Tasks` folder, in the TaskNotes task format:
 
-- adds a **Show Task Pane** button to the ribbon when a message is open in read mode;
-- displays the subject of the selected message when **Run** is pressed in the task pane;
-- adds a **Perform an action** button that shows an informational notification.
+```markdown
+---
+title: "<email subject>"
+status: todo
+priority: normal
+scheduled: <today>
+projects:
+  - "[[<first Outlook category>]]"
+dateCreated: <now>
+dateModified: <now>
+tags:
+  - task
+---
+<email body as plain text>
+
+Source: email from <sender name> <sender address>, <date received>
+```
+
+- The note's file name is the subject, with characters that are invalid in file names replaced by `-`.
+- If the email has no category, `projects` is written as an empty list. Reading categories requires Outlook support for Mailbox requirement set 1.8, which current versions of Outlook on the web, the new Outlook for Windows and Microsoft 365 desktop provide.
+- The vault and folder can be changed under **Settings** in the task pane. They roam with your Microsoft 365 account.
+- The note is handed to Obsidian through an `obsidian://new` link, so Obsidian must be installed on the computer you are using. Long emails are passed through the clipboard instead of the link.
 
 ## Repository structure
 
 | Path | Purpose |
 |---|---|
 | `manifest.xml` | Add-in manifest: identity, permissions, ribbon buttons and the URLs Outlook loads |
-| `src/taskpane/` | Task pane user interface (`taskpane.html`, `taskpane.css`) and logic (`taskpane.js`) |
+| `src/taskpane/` | Task pane user interface (`taskpane.html`, `taskpane.css`), Outlook logic (`taskpane.js`) and note formatting (`note.js`) |
 | `src/commands/` | Function file for ribbon commands that run without a task pane |
 | `assets/` | Icons referenced by the manifest |
 | `webpack.config.js` | Build and local HTTPS development server configuration |
@@ -101,9 +120,7 @@ npm stop    # stops the server and removes the sideloaded add-in
 
 ## Recommended next steps
 
-- Replace the template placeholders in `manifest.xml`: `Description`, `SupportUrl`, `AppDomains` and the "Contoso" ribbon labels.
-- Change `DefaultLocale` from `en-UK` to `en-GB`, which is the valid locale code for British English.
-- Implement the Markdown export in `src/taskpane/taskpane.js` (front matter, body conversion and hand-off to Obsidian).
+- Move the email to the `@archive` folder after saving (requires Microsoft Graph access; see the project discussion).
 
 ## Licence
 
