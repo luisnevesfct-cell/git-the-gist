@@ -26,9 +26,29 @@ This repository holds the **unmodified starting template**. It installs and buil
 1. **Node.js** LTS release (which includes npm): <https://nodejs.org>
 2. **Git**: <https://git-scm.com>
 3. A **Microsoft 365 account** whose tenant permits custom add-ins to be sideloaded. Some university tenants disable this; if the upload option is missing, ask your Microsoft 365 administrators.
-4. Access to this private repository on GitHub.
+4. Access to this repository on GitHub (it is public, so no sign-in is needed to clone it).
 
-## Setting up on a new computer
+## Hosted version (recommended): use it on any computer
+
+The add-in is built and published automatically to **GitHub Pages** at <https://luisnevesfct-cell.github.io/git-the-gist/> by the workflow in `.github/workflows/deploy-pages.yml`, every time a commit reaches `main`. No local server, Node.js or certificate is needed to *use* it.
+
+1. Download the hosted manifest: <https://luisnevesfct-cell.github.io/git-the-gist/manifest.xml> (save it as `manifest.xml`).
+2. Sideload it once, following Microsoft's guide, [Sideload Outlook add-ins for testing](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/sideload-outlook-add-ins-for-testing): open the **Add-ins for Outlook** dialogue, choose **My add-ins**, then **Add a custom add-in** and **Add from file**, and select the downloaded file.
+3. Open any email message; the add-in buttons appear on the ribbon or under the **Apps** menu.
+
+Sideloading is tied to your mailbox, so the add-in then appears wherever you use Outlook (web, new Outlook for Windows, Mac). Code changes pushed to `main` go live within a few minutes without sideloading again; only changes to the manifest itself (for example new buttons or permissions) need the manifest to be removed and added again.
+
+Do not sideload both the hosted and the local manifest at the same time: they share the same add-in ID.
+
+### One-off GitHub setting
+
+In the repository, go to **Settings > Pages** and set **Source** to **GitHub Actions**. Progress of each deployment is shown under the **Actions** tab.
+
+## Local development
+
+Use this only when changing the code and you want to test before publishing.
+
+### Setting up on a new computer
 
 ```bash
 git clone https://github.com/luisnevesfct-cell/git-the-gist.git
@@ -39,9 +59,9 @@ npx office-addin-dev-certs install
 
 `npm ci` installs the exact dependency versions recorded in `package-lock.json`. The certificate command creates and trusts a local HTTPS certificate, because Outlook only loads add-ins over HTTPS. You will be asked to approve the certificate the first time on each machine. The certificate is stored in your user profile, not in this repository, and must never be committed.
 
-## Running and sideloading
+### Running and sideloading the local version
 
-### Outlook on the web or the new Outlook for Windows
+#### Outlook on the web or the new Outlook for Windows
 
 1. Start the local development server and leave it running:
 
@@ -50,28 +70,24 @@ npx office-addin-dev-certs install
    ```
 
 2. In a browser, open <https://localhost:3000/taskpane.html> once to confirm the certificate is trusted.
-3. Sideload the manifest by following Microsoft's guide, [Sideload Outlook add-ins for testing](https://learn.microsoft.com/en-us/office/dev/add-ins/outlook/sideload-outlook-add-ins-for-testing). In summary: open the **Add-ins for Outlook** dialogue, choose **My add-ins**, then **Add a custom add-in** and **Add from file**, and select `manifest.xml` from this folder.
+3. Sideload `manifest.xml` from the root of this folder, as described above (after removing the hosted add-in).
 4. Open any email message; the add-in buttons appear on the ribbon or under the **Apps** menu.
 
-Sideloading is tied to your mailbox rather than the computer, so once added it appears everywhere you use Outlook. It will, however, only **work** on a computer where `npm run dev-server` is running (see the next section).
+The root `manifest.xml` points to `https://localhost:3000`, so this version only works on a computer where `npm run dev-server` is running.
 
-### Classic Outlook desktop (Windows)
+#### Classic Outlook desktop (Windows)
 
 ```bash
 npm start   # builds, starts the dev server and sideloads automatically
 npm stop    # stops the server and removes the sideloaded add-in
 ```
 
-## Important limitation: `localhost`
+## How hosting works
 
-Every URL in `manifest.xml` points to `https://localhost:3000`. Outlook therefore loads the add-in from whichever computer you are using at that moment, so each machine needs the clone, `npm ci`, the certificate and a running dev server.
-
-To use the add-in on any computer **without** a local server, the built files must be hosted on a public HTTPS address, and the manifest updated to point at it:
-
-1. Choose a host (for example GitHub Pages, Azure Static Web Apps or university web hosting). Note that GitHub Pages on a free personal account requires the repository to be public.
-2. Set `urlProd` in `webpack.config.js` to that address.
-3. Run `npm run build`; webpack writes the production files to `dist/`, replacing `localhost` URLs in the copied manifest with `urlProd`.
-4. Publish the contents of `dist/` to the host and sideload `dist/manifest.xml` instead.
+- The root `manifest.xml` always uses `https://localhost:3000` URLs, for local development.
+- `urlProd` in `webpack.config.js` is set to `https://luisnevesfct-cell.github.io/git-the-gist/`. During `npm run build`, webpack copies the manifest into `dist/` and replaces every `localhost` URL with that address.
+- The GitHub Actions workflow runs `npm ci` and `npm run build`, then publishes `dist/` to GitHub Pages.
+- If the repository is renamed or moved, update `urlProd` and re-sideload the new hosted manifest.
 
 ## Useful scripts
 

@@ -5,7 +5,7 @@ const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 
 const urlDev = "https://localhost:3000/";
-const urlProd = "https://www.contoso.com/"; // CHANGE THIS TO YOUR PRODUCTION DEPLOYMENT LOCATION
+const urlProd = "https://luisnevesfct-cell.github.io/git-the-gist/"; // GitHub Pages address
 
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
