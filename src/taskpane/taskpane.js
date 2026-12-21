@@ -3,7 +3,7 @@
  * as a TaskNotes task or a Clippings resource.
  */
 
-/* global document, navigator, Office */
+/* global document, navigator, Office, setTimeout, clearTimeout */
 
 import { buildNote, buildResourceNote, buildObsidianUri, projectName } from "./note";
 import { htmlToMarkdown } from "./markdown";
@@ -15,6 +15,45 @@ const DEFAULTS = {
 };
 // obsidian:// links longer than this are unreliable on some platforms; larger notes go via the clipboard.
 const MAX_URI_LENGTH = 8000;
+// Any single Outlook call that takes longer than this is treated as failed, so the pane never hangs.
+const CALL_TIMEOUT_MS = 10000;
+// Very large HTML bodies (newsletters) are converted from plain text instead, to keep the pane responsive.
+const MAX_HTML_LENGTH = 300000;
+
+/**
+ * Wraps an Office.js callback API in a promise with a timeout.
+ * `start` receives a callback and must call the Office method with it.
+ */
+function officeCall(label, start, timeoutMs = CALL_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`${label} timed out`));
+    }, timeoutMs);
+    try {
+      start((r) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (r && r.status === Office.AsyncResultStatus.Failed) {
+          reject(
+            new Error(
+              `${label} failed: ${r.error && r.error.message ? r.error.message : "unknown error"}`
+            )
+          );
+        } else {
+          resolve(r ? r.value : undefined);
+        }
+      });
+    } catch (e) {
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`${label} is not available: ${e && e.message ? e.message : e}`));
+    }
+  });
+}
 
 /*
  * State. `queue` holds the selected emails ({ itemId, subject }); `index` is the next one to save.
@@ -46,10 +85,10 @@ Office.onReady((info) => {
   const mailbox = Office.context.mailbox;
   if (mailbox.addHandlerAsync) {
     // Fires when the open item changes (single selection, pinned pane).
-    mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => refresh());
+    mailbox.addHandlerAsync(Office.EventType.ItemChanged, scheduleRefresh);
     // Fires when several messages are selected (Mailbox 1.13 and later).
     if (Office.EventType.SelectedItemsChanged && supports("1.13")) {
-      mailbox.addHandlerAsync(Office.EventType.SelectedItemsChanged, () => refresh());
+      mailbox.addHandlerAsync(Office.EventType.SelectedItemsChanged, scheduleRefresh);
     }
   }
   refresh();
@@ -87,44 +126,32 @@ function saveSettings() {
 }
 
 function getBody(item, coercionType) {
-  return new Promise((resolve, reject) => {
-    item.body.getAsync(coercionType, (r) =>
-      r.status === Office.AsyncResultStatus.Succeeded ? resolve(r.value) : reject(r.error)
-    );
-  });
+  return officeCall("Reading the body", (cb) => item.body.getAsync(coercionType, cb));
 }
 
 /** Returns the body as Markdown, falling back to plain text if the HTML cannot be read or converted. */
 async function getBodyMarkdown(item) {
   try {
     const html = await getBody(item, Office.CoercionType.Html);
-    const md = htmlToMarkdown(html);
-    if (md) return md;
+    if (html && html.length <= MAX_HTML_LENGTH) {
+      const md = htmlToMarkdown(html);
+      if (md) return md;
+    }
   } catch {
     // fall through to plain text
   }
   return getBody(item, Office.CoercionType.Text);
 }
 
-function getFirstCategory(item) {
-  return new Promise((resolve) => {
-    // Categories need Mailbox requirement set 1.8.
-    if (!item.categories || !Office.context.requirements.isSetSupported("Mailbox", "1.8")) {
-      resolve(null);
-      return;
-    }
-    item.categories.getAsync((r) => {
-      if (
-        r.status === Office.AsyncResultStatus.Succeeded &&
-        Array.isArray(r.value) &&
-        r.value.length > 0
-      ) {
-        resolve(r.value[0].displayName);
-      } else {
-        resolve(null);
-      }
-    });
-  });
+async function getFirstCategory(item) {
+  // Categories need Mailbox requirement set 1.8.
+  if (!item.categories || !supports("1.8")) return null;
+  try {
+    const cats = await officeCall("Reading categories", (cb) => item.categories.getAsync(cb));
+    return Array.isArray(cats) && cats.length > 0 ? cats[0].displayName : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads everything the notes need from an item (the open item or one loaded by ID). */
@@ -140,26 +167,22 @@ async function readItem(item) {
   };
 }
 
-function getSelectedItems() {
-  return new Promise((resolve) => {
-    if (!supports("1.13") || !Office.context.mailbox.getSelectedItemsAsync) {
-      resolve([]);
-      return;
-    }
-    Office.context.mailbox.getSelectedItemsAsync((r) =>
-      resolve(
-        r.status === Office.AsyncResultStatus.Succeeded && Array.isArray(r.value) ? r.value : []
-      )
+async function getSelectedItems() {
+  if (!supports("1.13") || !Office.context.mailbox.getSelectedItemsAsync) return [];
+  try {
+    const items = await officeCall("Reading the selection", (cb) =>
+      Office.context.mailbox.getSelectedItemsAsync(cb)
     );
-  });
+    return Array.isArray(items) ? items : [];
+  } catch {
+    return [];
+  }
 }
 
 function loadById(itemId) {
-  return new Promise((resolve, reject) => {
-    Office.context.mailbox.loadItemByIdAsync(itemId, (r) =>
-      r.status === Office.AsyncResultStatus.Succeeded ? resolve(r.value) : reject(r.error)
-    );
-  });
+  return officeCall("Loading the email", (cb) =>
+    Office.context.mailbox.loadItemByIdAsync(itemId, cb)
+  );
 }
 
 /** Reads one queued email. Loads are serialised because only one item can be loaded at a time. */
@@ -174,12 +197,20 @@ function readQueued(entry) {
     try {
       return await readItem(item);
     } finally {
-      await new Promise((res) => item.unloadAsync(() => res()));
+      await officeCall("Unloading the email", (cb) => item.unloadAsync(cb), 3000).catch(() => {});
     }
   };
   const result = loadChain.then(run, run);
   loadChain = result.catch(() => {});
   return result;
+}
+
+let refreshTimer = null;
+
+/** Selection events arrive in bursts while the user clicks; wait for them to settle. */
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refresh, 250);
 }
 
 /** Rebuilds the queue from the current selection. */
@@ -189,26 +220,38 @@ async function refresh() {
   index = 0;
   project = null;
   cache = null;
-  showStatus("Reading the selection...", "");
-
-  const selected = (await getSelectedItems()).filter(
-    (s) => !s.itemType || s.itemType === "message"
-  );
-  if (gen !== generation) return;
-
-  if (selected.length > 1 && supports("1.15")) {
-    queue = selected.map((s) => ({ itemId: s.itemId, subject: s.subject }));
-  } else if (Office.context.mailbox.item) {
-    queue = [{ itemId: null, subject: Office.context.mailbox.item.subject }];
-  } else if (selected.length === 1 && supports("1.15")) {
-    queue = [{ itemId: selected[0].itemId, subject: selected[0].subject }];
-  } else {
-    render();
-    showStatus("Open or select an email first.", "error");
-    return;
-  }
 
   try {
+    const mailbox = Office.context.mailbox;
+    if (mailbox.item) {
+      // One email open: show it at once, then check whether more are selected.
+      queue = [{ itemId: null, subject: mailbox.item.subject }];
+      render();
+    }
+    const selected = (await getSelectedItems()).filter(
+      (s) => !s.itemType || String(s.itemType).toLowerCase() === "message"
+    );
+    if (gen !== generation) return;
+
+    if (selected.length > 1 && supports("1.15")) {
+      queue = selected.map((s) => ({ itemId: s.itemId, subject: s.subject }));
+    } else if (!mailbox.item) {
+      if (selected.length === 1 && supports("1.15")) {
+        queue = [{ itemId: selected[0].itemId, subject: selected[0].subject }];
+      } else {
+        render();
+        showStatus("Open or select an email first.", "error");
+        return;
+      }
+    }
+
+    // Show the list straight away; the first email's details follow.
+    render();
+    showStatus(
+      queue.length > 1 ? `Reading the first of ${queue.length} emails...` : "Reading the email...",
+      ""
+    );
+
     const first = await readQueued(queue[0]);
     if (gen !== generation) return;
     project = first.category;
@@ -292,6 +335,7 @@ async function saveToObsidian(kind) {
       return;
     }
   }
+  if (index === 0) project = msg.category;
   // Every email in the selection uses the first email's category.
   const data = { ...msg, project };
 
