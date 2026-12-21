@@ -81,6 +81,7 @@ Office.onReady((info) => {
   document.getElementById("save").onclick = () => saveToObsidian("task");
   document.getElementById("save-resource").onclick = () => saveToObsidian("resource");
   document.getElementById("save-settings").onclick = saveSettings;
+  document.addEventListener("keydown", onShortcut);
 
   const mailbox = Office.context.mailbox;
   if (mailbox.addHandlerAsync) {
@@ -93,6 +94,25 @@ Office.onReady((info) => {
   }
   refresh();
 });
+
+/**
+ * Keyboard shortcuts while the task pane has focus: T saves as task, R saves as resource.
+ * (Outlook does not support add-in shortcuts outside the pane, and browsers reserve Ctrl+T.)
+ * Ctrl+R and Ctrl+Shift+T / Ctrl+Shift+R are accepted too where the browser lets the pane see them.
+ */
+function onShortcut(event) {
+  const target = event.target;
+  const typing =
+    target &&
+    (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+  if (typing || event.altKey || event.metaKey || event.repeat) return;
+  const key = (event.key || "").toLowerCase();
+  const kind = key === "t" ? "task" : key === "r" ? "resource" : null;
+  if (!kind) return;
+  event.preventDefault();
+  const button = document.getElementById(kind === "task" ? "save" : "save-resource");
+  if (!button.disabled) saveToObsidian(kind);
+}
 
 function supports(version) {
   return Office.context.requirements.isSetSupported("Mailbox", version);

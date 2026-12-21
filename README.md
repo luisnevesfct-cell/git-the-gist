@@ -61,6 +61,10 @@ Select several emails in the message list and open **Save to Obsidian**. The pan
 - Multi-select needs Mailbox requirement set 1.15 (current Outlook on the web, new Outlook for Windows and recent Microsoft 365 desktop builds). Older clients fall back to single-email mode. Because of this the add-in asks for the **ReadWriteMailbox** permission, which Outlook requires for multi-select; the add-in only reads messages.
 - To archive afterwards, keep the emails selected and press your **Archive task** Quick Step: Quick Steps act on the whole selection.
 
+### Keyboard shortcuts
+
+While the task pane has focus, press **T** to save as a task and **R** to save as a resource (in multi-select mode, each press saves the next email). Click once inside the pane first if Outlook has the focus. Outlook does not support add-in shortcuts that work from anywhere in the window ([Microsoft documentation](https://learn.microsoft.com/en-us/office/dev/add-ins/design/keyboard-shortcuts) lists Excel, PowerPoint and Word only), and browsers reserve **Ctrl+T** for a new tab, so the shortcuts are single keys inside the pane.
+
 ### Details common to both
 
 - The note's file name is the subject, with characters that are invalid in file names replaced by `-`.
