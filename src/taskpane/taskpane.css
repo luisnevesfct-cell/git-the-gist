@@ -101,3 +101,34 @@ button.secondary {
 button.secondary:hover {
   background: #f5f3ff;
 }
+
+.progress {
+  margin: 0;
+  font-weight: 600;
+}
+
+.selection {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.selection li.saved {
+  color: #107c10;
+  text-decoration: line-through;
+}
+
+.selection li.next {
+  font-weight: 600;
+}
+
+.selection:empty {
+  display: none;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

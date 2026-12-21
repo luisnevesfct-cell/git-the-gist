@@ -51,6 +51,16 @@ tags:
 
 `projects` is only included when the email has a category.
 
+### Several emails at once
+
+Select several emails in the message list and open **Save to Obsidian**. The pane lists the selection and shows **Save next as task (1 of N)** and **Save next as resource (1 of N)**. Each click saves the next email as its own note, then moves on; you can mix tasks and resources.
+
+- Every note in the selection uses the **first** selected email's category as its project.
+- Each note keeps its own subject, body, sender and date received.
+- One click per email is needed because browsers and Outlook only let a page open one `obsidian://` link per click.
+- Multi-select needs Mailbox requirement set 1.15 (current Outlook on the web, new Outlook for Windows and recent Microsoft 365 desktop builds). Older clients fall back to single-email mode. Because of this the add-in asks for the **ReadWriteMailbox** permission, which Outlook requires for multi-select; the add-in only reads messages.
+- To archive afterwards, keep the emails selected and press your **Archive task** Quick Step: Quick Steps act on the whole selection.
+
 ### Details common to both
 
 - The note's file name is the subject, with characters that are invalid in file names replaced by `-`.
